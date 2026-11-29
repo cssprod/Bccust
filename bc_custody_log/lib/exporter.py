@@ -2,17 +2,8 @@
 Export evidence log to PDF and CSV formats for court submission.
 """
 import csv
-import io
-from datetime import datetime
 from typing import List, Dict
-
-from reportlab.lib import colors
-from reportlab.lib.pagesizes import letter
-from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.lib.units import inch
-from reportlab.platypus import (
-    SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, PageBreak
-)
+from xml.sax.saxutils import escape
 
 
 LEGAL_DISCLAIMER = (
@@ -23,6 +14,9 @@ LEGAL_DISCLAIMER = (
 
 
 def _header_footer(canvas, doc):
+    from reportlab.lib.pagesizes import letter
+    from reportlab.lib.units import inch
+
     canvas.saveState()
     canvas.setFont("Helvetica", 8)
     canvas.drawString(0.75 * inch, 0.5 * inch, "BC Parenting Log - Evidence Exhibit")
@@ -34,6 +28,12 @@ def _header_footer(canvas, doc):
 
 def export_pdf(infractions: List[Dict], output_path: str, case_info: Dict = None) -> str:
     """Generate a court-ready PDF exhibit table."""
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import letter
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import inch
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+
     case_info = case_info or {}
     doc = SimpleDocTemplate(output_path, pagesize=letter,
                             leftMargin=0.75 * inch, rightMargin=0.75 * inch,
@@ -42,30 +42,31 @@ def export_pdf(infractions: List[Dict], output_path: str, case_info: Dict = None
 
     title_style = ParagraphStyle("Title", parent=styles["Title"], fontSize=16, spaceAfter=12)
     subtitle_style = ParagraphStyle("Subtitle", parent=styles["Normal"], fontSize=10, spaceAfter=6)
+    cell_style = ParagraphStyle("Cell", parent=styles["Normal"], fontSize=7, leading=9)
 
     story = []
     story.append(Paragraph("BC Parenting Log - Evidence Exhibit", title_style))
 
     if case_info.get("case_name"):
-        story.append(Paragraph(f"Case: {case_info['case_name']}", subtitle_style))
+        story.append(Paragraph(f"Case: {escape(str(case_info['case_name']))}", subtitle_style))
     if case_info.get("court"):
-        story.append(Paragraph(f"Court: {case_info['court']}", subtitle_style))
+        story.append(Paragraph(f"Court: {escape(str(case_info['court']))}", subtitle_style))
     if case_info.get("file_number"):
-        story.append(Paragraph(f"File Number: {case_info['file_number']}", subtitle_style))
+        story.append(Paragraph(f"File Number: {escape(str(case_info['file_number']))}", subtitle_style))
     story.append(Spacer(1, 12))
 
-    # Build table
+    # Build table with wrapped Paragraph cells for long text
     header = ["Exhibit #", "Date & Time", "BC FLA Category", "Severity", "Verbatim Quote", "Objective Summary"]
     rows = [header]
 
     for i, inf in enumerate(infractions, 1):
         rows.append([
             f"EX-{i:02d}",
-            inf.get("timestamp", ""),
-            inf.get("category", ""),
-            inf.get("severity", ""),
-            inf.get("verbatim_quote", ""),
-            inf.get("objective_summary", ""),
+            Paragraph(escape(str(inf.get("timestamp", ""))), cell_style),
+            Paragraph(escape(str(inf.get("category", ""))), cell_style),
+            str(inf.get("severity", "")),
+            Paragraph(escape(str(inf.get("verbatim_quote", ""))), cell_style),
+            Paragraph(escape(str(inf.get("objective_summary", ""))), cell_style),
         ])
 
     col_widths = [0.65 * inch, 0.95 * inch, 1.35 * inch, 0.55 * inch, 2.0 * inch, 1.9 * inch]
@@ -88,18 +89,19 @@ def export_pdf(infractions: List[Dict], output_path: str, case_info: Dict = None
     # Severity coloring
     severity_colors = {
         "High": colors.HexColor("#fee2e2"),
+        "Critical": colors.HexColor("#fecaca"),
         "Medium": colors.HexColor("#fef3c7"),
         "Low": colors.HexColor("#d1fae5"),
     }
     for i, inf in enumerate(infractions, start=1):
-        sev = inf.get("severity", "")
+        sev = str(inf.get("severity", "")).capitalize()
         if sev in severity_colors:
             style.add("BACKGROUND", (3, i), (3, i), severity_colors[sev])
 
     table.setStyle(style)
     story.append(table)
     story.append(Spacer(1, 16))
-    story.append(Paragraph(LEGAL_DISCLAIMER, subtitle_style))
+    story.append(Paragraph(escape(LEGAL_DISCLAIMER), subtitle_style))
 
     doc.build(story, onFirstPage=_header_footer, onLaterPages=_header_footer)
     return output_path

@@ -5,17 +5,28 @@ import json
 import logging
 from typing import List, Dict, Optional
 
-import ollama
+try:
+    import ollama
+except ImportError:  # pragma: no cover - optional when testing verify_quotes offline
+    ollama = None
 
-from lib.prompts import BC_FLA_SYSTEM_PROMPT, INFRACTION_SCHEMA
+try:
+    from .prompts import BC_FLA_SYSTEM_PROMPT, INFRACTION_SCHEMA
+except ImportError:  # pragma: no cover - direct script execution from bc_custody_log/
+    from lib.prompts import BC_FLA_SYSTEM_PROMPT, INFRACTION_SCHEMA
 
 logger = logging.getLogger(__name__)
 
 
 class InfractionAnalyzer:
-    def __init__(self, model: str = "llama3.1", host: str = "http://localhost:11434"):
+    def __init__(self, model: str = "llama3.1", host: str = "http://localhost:11434", client=None):
         self.model = model
-        self.client = ollama.Client(host=host)
+        if client is not None:
+            self.client = client
+        elif ollama is not None:
+            self.client = ollama.Client(host=host)
+        else:
+            self.client = None
 
     def analyze_chunk(self, chunk_text: str) -> List[Dict]:
         """Analyze a single chunk of messages and return infractions."""

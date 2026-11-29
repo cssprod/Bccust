@@ -10,7 +10,7 @@ from typing import Dict, List
 import streamlit as st
 import pandas as pd
 
-from lib.parser import parse_messages, chunk_messages, format_chunk_for_llm
+from lib.parser import parse_messages, chunk_messages, format_chunk_for_llm, anonymize_text
 from lib.analyzer import InfractionAnalyzer
 from lib.exporter import export_pdf, export_csv, export_xlsx, LEGAL_DISCLAIMER
 from lib.prompts import BC_FLA_SYSTEM_PROMPT, INFRACTION_SCHEMA
@@ -170,8 +170,11 @@ elif st.session_state.step == "analyze":
                     infractions = analyzer.analyze_chunk(chunk_text)
                     all_infractions.extend(infractions)
 
-                # Verify quotes against original text
-                verified = analyzer.verify_quotes(all_infractions, st.session_state.raw_text)
+                # Verify quotes against analyzed (anonymized if enabled) text
+                verification_source = anonymize_text(
+                    st.session_state.raw_text, st.session_state.sender_aliases
+                )
+                verified = analyzer.verify_quotes(all_infractions, verification_source)
                 st.session_state.infractions = verified
 
                 status.update(

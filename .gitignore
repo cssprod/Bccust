@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+bc_custody_log/exports/
+exports/
+
+# Web
+web/node_modules/
+web/dist/
+web/.vite/
+
+# OS / Editor
+.DS_Store
+*.log
